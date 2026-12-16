@@ -1,2 +1,1 @@
 # redacter-plugin
-# redacter-plugin
