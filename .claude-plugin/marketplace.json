@@ -1,0 +1,60 @@
+{
+  "name": "redacter",
+  "owner": {
+    "name": "Tho Tran"
+  },
+  "plugins": [
+    {
+      "name": "redacter-windows",
+      "source": "./",
+      "description": "Let Claude read your documents with names, addresses and ID numbers replaced by alias tokens, and keep its own file tools out of the originals. For Windows.",
+      "version": "0.15.0",
+      "author": {
+        "name": "Tho Tran"
+      },
+      "repository": "https://github.com/nha-tho/redacter-plugin",
+      "keywords": [
+        "privacy",
+        "redaction",
+        "pii",
+        "mcp"
+      ],
+      "skills": "./plugin/skills",
+      "mcpServers": {
+        "redacter": {
+          "command": "powershell.exe",
+          "args": [
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "${CLAUDE_PLUGIN_ROOT}/plugin/server.ps1"
+          ]
+        }
+      },
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "*",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "powershell.exe",
+                "args": [
+                  "-NoProfile",
+                  "-NonInteractive",
+                  "-ExecutionPolicy",
+                  "Bypass",
+                  "-File",
+                  "${CLAUDE_PLUGIN_ROOT}/plugin/hooks/guard.ps1"
+                ],
+                "timeout": 30
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

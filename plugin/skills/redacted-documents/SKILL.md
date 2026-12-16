@@ -1,0 +1,112 @@
+---
+name: redacted-documents
+description: Read, search and summarize the user's private documents (client files, contracts, tax forms, letters, PDFs and Word files) through the redacter server, which returns copies with names, addresses, ID numbers and other personal data replaced by alias tokens. Use whenever the user asks about their documents or files, names a file without its path, or asks what files you can see or open, asks to find something in them, or when a file tool was blocked by the redacter plugin.
+---
+
+# Redacted documents
+
+The user's documents are in a private folder, `~/Redacter/originals`
+(the originals folder), that you must not open. The redacter server keeps redacted copies of
+them in `~/Redacter/redacted` (the redacted folder) and serves those copies through its
+tools. The user installed this plugin so you can read those copies: use the
+tools without asking first. The plugin blocks your other tools
+(Read, Grep, Glob, Bash, editors, other servers) from both folders. A block is
+on purpose: don't look for another way in, such as a different command, a
+parent folder or a copy elsewhere.
+
+## Reading
+
+Use the redacter server's tools, never your own file tools. Its paths are the
+real ones in the redacted folder, from `~`, but only its tools may open them:
+
+- `list_allowed_directories`, `list_directory`, `list_directory_with_sizes`,
+  `directory_tree` to see what there is. A path can also be relative to the
+  redacted folder.
+- `search_files` to find files by name (a glob such as `**/*.pdf`).
+- `read_text_file` and `read_multiple_files` to read. PDF and Word files come
+  back as their text.
+- `get_file_info` for sizes and dates (of the copy, not the original).
+- `add_documents` to ask the user for a file that isn't there. It opens the
+  Redacter app on their screen, where they add files, can add words to hide and
+  scan, then click Share with Claude; each file is copied into the originals
+  folder and redacted, and the tool returns the paths of the redacted copies,
+  ready to read. Give it a few plain words saying what you need ("your 2025
+  W-2"), which the user reads in the app: no tokens. It waits until the user
+  closes the app.
+
+### A file named without a path
+
+When the user asks about a file without saying where it is ("my lease", "the
+W-2", "invoice.pdf"), it is in the redacted folder or one of the folders in
+it. Look for it there with the server's tools, before anything else:
+
+1. `search_files` in the redacted folder with a glob on the words of the name,
+   at any depth. Globs are case-sensitive, so give the usual spellings as
+   alternatives: `**/*{lease,Lease,LEASE}*`.
+2. If nothing matches, `directory_tree` or `list_directory` on the redacted
+   folder, and pick it out by name, type or date. Names with personal data in
+   them are redacted too (`[PERSON_...]_lease.pdf`), so the user's words may
+   match only part of the name, or none of it.
+3. If several files could be the one, list them and ask which. If none is in
+   the redacted folder, say so and call `add_documents` with what you're looking
+   for: the user may not have put it in the originals folder yet.
+
+Don't ask the user for the path first, and don't look in other folders, their
+home folder or your own workspace: their documents reach you only through the
+redacted folder.
+
+If a tool says the documents are still being redacted, tell the user and try
+again shortly: the first start, and a start after many changes, can take a
+while.
+
+## Tokens
+
+Every sensitive value is an alias token such as
+`<PERSON_UCOQA7IACHWKWGTSIY2GQCUTM4WBTUXX4MDA>`; in file and folder names it is
+in square brackets, `[PERSON_...]`. The same value has the same token in every
+file, so tokens can be compared and counted to tell people apart.
+
+- Copy tokens exactly when you quote a value, in full, with their brackets.
+  Don't shorten, rename or reformat them.
+- Don't guess what a token stands for, and don't ask the user to tell you.
+
+## Giving the user the real values back
+
+When you make something the user keeps, such as a letter, a summary or a
+table, write it as a Word (`.docx`) or PDF file with the tokens copied exactly,
+then offer to open the Redacter app for them to restore it. When they agree,
+call `restore_documents` with a few plain words of what it is and the file's
+path on their computer:
+
+- The app opens on their screen, where they click *Check* to see what each
+  token stands for, then *Restore*. Tell them that.
+- The restored copy is saved in `~/Redacter/restored`, which only the user
+  opens. You can't read it, and the plugin blocks it for you: don't try, and
+  don't ask the user what it says.
+- Nothing comes back to you, so don't wait for it. If they want changes, make
+  them in your copy with tokens and restore again.
+- A file the tool says wasn't found (in Cowork your files may be elsewhere on
+  their computer) can be added in the app with *Add files…*.
+- Text in the chat can't be restored: put it in a file first.
+
+## When something is missing
+
+- A value the detectors missed is copied in clear. If you see what looks like
+  a real name, number or address, tell the user, so they can add it to a word
+  list in `~/Redacter/words` (an Excel, CSV or text file, one value per row or
+  line); the copies are redone within a minute. Never ask the user to type a
+  value to you, or offer to write the list yourself: anything said in the chat
+  reaches the model, and the plugin blocks that folder for you anyway.
+- Images, spreadsheets, archives, hidden files and text files over 1 MB are not
+  copied, so you can't see them. Scanned PDFs read as empty pages.
+- If the copies are empty, the user hasn't put documents in
+  `~/Redacter/originals` yet. Call `add_documents` so they can pick them. Never
+  copy or move files there yourself. If the app can't be opened, ask the user
+  to copy them there; they appear within a minute.
+- If the redacter tools aren't available, the server didn't start. The usual
+  cause is that `~/Redacter/redacted` holds files the server didn't make: it
+  must be empty or made by the server. The reason is in
+  `~/Redacter/logs/server.log`, and which calls were blocked in `guard.log` there.
+  You can't open them, since they name the original files: ask the user to,
+  in your reply. Don't put that folder in a question, todo or other tool
+  input, which the plugin blocks.
