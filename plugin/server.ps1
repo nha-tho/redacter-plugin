@@ -40,7 +40,7 @@ function Step-Log {
 }
 
 if (-not (Test-Path -LiteralPath $RedacterGuard)) {
-    Write-Log "redacter-plugin: first start: getting the Redacter $RedacterVersion build (about 400 MB). This takes a few minutes; if Claude stops waiting, start a new session once server.log says it is ready."
+    Write-Log "redacter-plugin: first start: getting the Redacter $RedacterVersion build (about 320 MB). This takes a few minutes; if Claude stops waiting, start a new session once server.log says it is ready."
     # A process of its own, so the download goes on if the client stops this one.
     $powershell = Join-Path $PSHOME 'powershell.exe'
     $installer = Start-Process -FilePath $powershell -WindowStyle Hidden -PassThru -ArgumentList (Join-CommandLine @(

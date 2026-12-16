@@ -7,7 +7,7 @@
 # since one that is killed would otherwise start over at every start and never
 # finish; its progress is logged every minute. It checks the archive against
 # the SHA-256 published beside it in the release
-# (Redacter-VERSION-windows-x64.zip.sha256), unpacks it beside its final place
+# (Redacter-VERSION-windows-x64-plugin.zip.sha256), unpacks it beside its final place
 # and renames it there, so a half-unpacked build is never run. Only one runs at
 # a time (VERSION.lock, with its process id). Once the new build is in place,
 # the ones of other versions are removed. Every step goes to LOGS\server.log.
@@ -85,7 +85,7 @@ try {
         $had = (Get-Item -LiteralPath $zip).Length
         Write-Log ("first start: resuming the download of the Redacter $RedacterVersion build from {0:N0} MB, from $RedacterArchive" -f ($had / 1MB))
     } else {
-        Write-Log "first start: downloading the Redacter $RedacterVersion build (about 400 MB) from $RedacterArchive"
+        Write-Log "first start: downloading the Redacter $RedacterVersion build (about 320 MB) from $RedacterArchive"
     }
     Invoke-WebRequest -UseBasicParsing -Uri "$RedacterArchive.sha256" -OutFile $sum
     $expected = ((Get-Content -LiteralPath $sum -Raw).Trim() -split '\s+')[0].ToUpperInvariant()
