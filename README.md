@@ -17,7 +17,7 @@ In Claude Desktop, add the marketplace `nha-tho/redacter-plugin` on Cowork's plu
 page and install `redacter-windows`.
 
 Nothing else needs to be installed. On its first start the plugin downloads the
-Redacter app for Windows (about 320 MB) from this repository's
+Redacter app for Windows (about 140 MB) from this repository's
 [releases](https://github.com/nha-tho/redacter-plugin/releases), checks it against
 its published SHA-256, and runs from it, so the first start takes a few minutes.
 If the server shows as failed, wait for the download to finish and start a new

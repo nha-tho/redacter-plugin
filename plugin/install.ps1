@@ -85,7 +85,7 @@ try {
         $had = (Get-Item -LiteralPath $zip).Length
         Write-Log ("first start: resuming the download of the Redacter $RedacterVersion build from {0:N0} MB, from $RedacterArchive" -f ($had / 1MB))
     } else {
-        Write-Log "first start: downloading the Redacter $RedacterVersion build (about 320 MB) from $RedacterArchive"
+        Write-Log "first start: downloading the Redacter $RedacterVersion build (about 140 MB) from $RedacterArchive"
     }
     Invoke-WebRequest -UseBasicParsing -Uri "$RedacterArchive.sha256" -OutFile $sum
     $expected = ((Get-Content -LiteralPath $sum -Raw).Trim() -split '\s+')[0].ToUpperInvariant()

@@ -8,7 +8,7 @@
       "name": "redacter-windows",
       "source": "./",
       "description": "Let Claude read your documents with names, addresses and ID numbers replaced by alias tokens, and keep its own file tools out of the originals. For Windows.",
-      "version": "0.15.2",
+      "version": "0.16.0",
       "author": {
         "name": "Tho Tran"
       },
