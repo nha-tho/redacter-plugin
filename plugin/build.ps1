@@ -8,7 +8,7 @@
 # redacter-guard.exe. install.ps1 downloads it on the first start
 # (Redacter-VERSION-windows-x64-plugin.zip: without the app's Redacter.exe,
 # which the plugin never runs) from the release of the same version in nha-tho/redacter-plugin, the public
-# repository the Windows plugin is installed from (scripts/publish-windows-plugin.sh).
+# repository the Windows plugin is installed from (scripts/publish-plugins.sh).
 # A build already unpacked there is used as it is, which is how a build made by
 # hand is tried before its release.
 

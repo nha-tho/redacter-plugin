@@ -1,4 +1,4 @@
-# Redacter for Claude on Windows
+# Redacter for Claude
 
 A Claude plugin that lets Claude read your documents with names, addresses and ID
 numbers replaced by alias tokens, and keeps Claude's own file tools away from the
@@ -10,18 +10,26 @@ In Claude Code:
 
 ```
 /plugin marketplace add nha-tho/redacter-plugin
-/plugin install redacter-windows@redacter
+/plugin install redacter@redacter            # macOS, Linux
+/plugin install redacter-windows@redacter    # Windows
 ```
 
 In Claude Desktop, add the marketplace `nha-tho/redacter-plugin` on Cowork's plugins
-page and install `redacter-windows`.
+page and install `redacter` (macOS, Linux) or `redacter-windows` (Windows).
 
-Nothing else needs to be installed. On its first start the plugin downloads the
-Redacter app for Windows (about 140 MB) from this repository's
-[releases](https://github.com/nha-tho/redacter-plugin/releases), checks it against
-its published SHA-256, and runs from it, so the first start takes a few minutes.
-If the server shows as failed, wait for the download to finish and start a new
-session. Its progress is in `~/Redacter/logs/server.log`.
+Nothing else needs to be installed. On its first start the plugin gets Redacter from
+this repository's [releases](https://github.com/nha-tho/redacter-plugin/releases)
+and checks every download against its published SHA-256:
+
+- **Windows:** the Redacter app (about 140 MB), which it runs from.
+- **macOS and Linux:** [uv](https://docs.astral.sh/uv/), then Python and the
+  Redacter package with its pinned dependencies (about 300 MB to download, 840 MB on
+  disk), in a folder of its own. It needs macOS 14 or later on Apple Silicon (not
+  an Intel Mac), or Linux on x86_64 (Ubuntu 22.04, Debian 12 or later) or ARM64
+  (Ubuntu 24.04 or later).
+
+The first start takes a few minutes. If the server shows as failed, wait for it to
+finish and start a new session. Its progress is in `~/Redacter/logs/server.log`.
 
 ## Use
 

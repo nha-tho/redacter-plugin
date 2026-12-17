@@ -5,10 +5,52 @@
   },
   "plugins": [
     {
+      "name": "redacter",
+      "source": "./",
+      "description": "Let Claude read your documents with names, addresses and ID numbers replaced by alias tokens, and keep its own file tools out of the originals. For macOS and Linux.",
+      "version": "0.17.0",
+      "author": {
+        "name": "Tho Tran"
+      },
+      "repository": "https://github.com/nha-tho/redacter-plugin",
+      "keywords": [
+        "privacy",
+        "redaction",
+        "pii",
+        "mcp"
+      ],
+      "skills": "./plugin/skills",
+      "mcpServers": {
+        "redacter": {
+          "command": "bash",
+          "args": [
+            "${CLAUDE_PLUGIN_ROOT}/plugin/server.sh"
+          ]
+        }
+      },
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "*",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "bash",
+                "args": [
+                  "${CLAUDE_PLUGIN_ROOT}/plugin/hooks/guard.sh"
+                ],
+                "timeout": 30
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "redacter-windows",
       "source": "./",
       "description": "Let Claude read your documents with names, addresses and ID numbers replaced by alias tokens, and keep its own file tools out of the originals. For Windows.",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "author": {
         "name": "Tho Tran"
       },
