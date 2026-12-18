@@ -53,10 +53,11 @@ import time
 
 # The server's own tools, named after the plugin and its server "redacter":
 # the redacter plugin on macOS and Linux, redacter-windows on Windows
-# (.claude-plugin/marketplace.json).
-SERVER_TOOLS = (
-    "mcp__plugin_redacter_redacter__",
-    "mcp__plugin_redacter-windows_redacter__",
+# (.claude-plugin/marketplace.json). A cloud session linked to the user's
+# computer reaches them through its remote-devices server, whose name comes
+# first (mcp__remote-devices__plugin_redacter_redacter__read_text_file).
+SERVER_TOOLS = re.compile(
+    r"mcp__(?:remote-devices__)?plugin_redacter(?:-windows)?_redacter__\w+"
 )
 PATH_KEYS = ("file_path", "path", "notebook_path")
 COMMAND_KEYS = ("command", "cmd", "script")
@@ -141,6 +142,10 @@ def spellings(top: str, cwd: str) -> set[str]:
         if above(base, top):
             rel = os.path.relpath(top, base)
             forms |= {f"~/{rel}", f"$HOME/{rel}", f"${{HOME}}/{rel}"}
+            # Under any home: a cloud session linked to the user's computer
+            # names the folder in full there, under a home that isn't this
+            # one. A whole folder name only, not ~/xRedacter/...
+            forms.add(f"/{rel}")
             if os.sep == "\\":
                 forms |= {
                     f"~\\{rel}",
@@ -263,7 +268,7 @@ def check(argv: list[str], event: dict) -> str | None:
     cwd = event.get("cwd") or os.getcwd()
     if not isinstance(tool, str) or not isinstance(cwd, str):
         return "error"
-    if not folders or tool.startswith(SERVER_TOOLS):
+    if not folders or SERVER_TOOLS.fullmatch(tool):
         return None
     if tool_input is None:
         tool_input = {}
