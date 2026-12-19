@@ -89,6 +89,14 @@ path on their computer:
   their computer) can be added in the app with *Add files…*.
 - Text in the chat can't be restored: put it in a file first.
 
+Keep the files you make in your working folder, never in a Redacter folder, so
+you can change them as often as the user asks. To make or change a Word or PDF
+file with a script, write the script to a file there and run that file
+(`python3 make_letter.py`) rather than pass it inline: the plugin reads an inline
+command as paths, and a lone `/` or `~` in it (a division, `Path.home()`) counts
+as a folder above the documents. If the session started in the home folder, the
+plugin blocks every command: ask the user to start it in another folder.
+
 ## When something is missing
 
 - A value the detectors missed is copied in clear. If you see what looks like

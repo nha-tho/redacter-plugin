@@ -30,6 +30,11 @@ A call is denied when (`blocked`):
   `command` argument, or Glob and Grep without a path) while that folder is
   above SOURCE or ROOT.
 
+The last two count only the folders that exist here (`present`): in a cloud
+session linked to the user's computer this hook runs in the cloud, whose home
+holds none of them, and the session starts in that home, where every command
+would otherwise be denied. The server's start makes them on the computer.
+
 Every folder given is protected alike; the plugin also passes its word list
 folder, since the lists hold the very values to hide, its logs folder, and the
 folder of restored documents, which hold the real values again.
@@ -98,7 +103,14 @@ REASONS = {
     "inside": "this call names a path in the user's private documents folder "
     "or the folder of their redacted copies.",
     "above": "this call reaches a folder that holds the user's private "
-    "documents or their redacted copies.",
+    "documents or their redacted copies. A lone / or ~ in a command counts as "
+    "such a folder, so a script that only makes or changes your own files "
+    "(a division, Path.home()) is blocked inline: write it to a file in your "
+    "working folder and run that file.",
+    "session_above": "this session's folder holds the user's private documents "
+    "or their redacted copies, so commands and searches from it can reach them. "
+    "Your own files can still be read and written by their full path. Ask the "
+    "user to start the session in another folder to run commands.",
     "session": "this session's folder is inside the user's private documents "
     "folder or the folder of their redacted copies, so any tool can reach them. "
     "Ask the user to start the session in another folder.",
@@ -223,6 +235,8 @@ def blocked(
     unquotable = [top for top in folders if top not in quotable]
     prose_forms = set().union(*(spellings(top, cwd) for top in unquotable))
     known = tool in KNOWN_TOOLS
+    # Only a folder that exists here can be reached from above.
+    present = [top for top in folders if os.path.exists(top)]
     for key, text in strings(tool_input):
         folded = text.lower() if IGNORE_CASE else text
         prose = is_prose(tool, key)
@@ -238,13 +252,13 @@ def blocked(
             path = as_path(word, cwd)
             if any(inside(path, top) for top in folders):
                 return "inside"
-            if check_above and any(above(path, top) for top in folders):
+            if check_above and any(above(path, top) for top in present):
                 return "above"
-    if any(above(cwd, top) for top in folders):
+    if any(above(cwd, top) for top in present):
         shell = tool in SHELL_TOOLS or any(key in tool_input for key in COMMAND_KEYS)
         has_path = any(tool_input.get(key) for key in PATH_KEYS)
         if shell or (tool in RECURSIVE_TOOLS and not has_path):
-            return "above"
+            return "session_above"
     return None
 
 
@@ -279,15 +293,16 @@ def check(argv: list[str], event: dict) -> str | None:
 
 def log(tool: object, why: str | None) -> None:
     """One line in REDACTER_GUARD_LOG: when, which tool, and the decision.
-    A log that can't be written never changes the decision."""
+    A log that can't be written never changes the decision. Only into a
+    folder that exists: the server's start makes it, and one made here would
+    count as a folder to guard (`present`), as in a cloud session's home."""
     path = os.environ.get("REDACTER_GUARD_LOG")
-    if not path:
+    if not path or not os.path.isdir(os.path.dirname(path)):
         return
     try:
         name = tool if isinstance(tool, str) and tool else "?"
         name = re.sub(r"\s", "_", name)[:120]
         decision = f"blocked: {why}" if why else "allowed"
-        os.makedirs(os.path.dirname(path), exist_ok=True)
         if os.path.exists(path) and os.path.getsize(path) > LOG_BYTES:
             os.replace(path, path + ".1")
         with open(path, "a", encoding="utf-8") as out:

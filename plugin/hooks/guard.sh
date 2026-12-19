@@ -20,7 +20,9 @@
 set -uo pipefail
 
 deny() {
-  if [ -n "${REDACTER_LOGS:-}" ] && mkdir -p "$REDACTER_LOGS" 2>/dev/null; then
+  # Only into a logs folder that exists: one made here would count as a folder
+  # to guard, as in a cloud session's home (guard.py's `present`).
+  if [ -n "${REDACTER_LOGS:-}" ] && [ -d "$REDACTER_LOGS" ]; then
     printf '%s ? blocked: guard could not run (%s)\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" \
       >>"$REDACTER_LOGS/guard.log" 2>/dev/null
   fi
