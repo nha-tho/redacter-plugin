@@ -8,7 +8,7 @@
       "name": "redacter",
       "source": "./",
       "description": "Let Claude read and edit copies of your documents with names, addresses and ID numbers replaced by alias tokens, and keep its own file tools out of the originals. For macOS and Linux.",
-      "version": "0.19.0",
+      "version": "0.19.1",
       "author": {
         "name": "Tho Tran"
       },
@@ -50,7 +50,7 @@
       "name": "redacter-windows",
       "source": "./",
       "description": "Let Claude read and edit copies of your documents with names, addresses and ID numbers replaced by alias tokens, and keep its own file tools out of the originals. For Windows.",
-      "version": "0.19.0",
+      "version": "0.19.1",
       "author": {
         "name": "Tho Tran"
       },

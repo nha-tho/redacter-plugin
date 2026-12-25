@@ -24,6 +24,9 @@ return PDF and Word files as text. Paths are the real ones in the redacted folde
 - `list_allowed_directories`, `list_directory`, `list_directory_with_sizes`,
   `directory_tree` to see what there is. A path can also be relative to the
   redacted folder.
+- If the plugin refuses a call and gives a value for `redacter_session`, make the same
+  call again with it, and send it in every later call to these tools. That is how a
+  session linked to the user's computer finds its folder.
 - `search_files` to find files by name (a glob such as `**/*.pdf`).
 - `read_text_file` and `read_multiple_files` to read. PDF and Word files come
   back as their text.

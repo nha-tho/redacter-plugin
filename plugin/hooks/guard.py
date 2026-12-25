@@ -8,7 +8,8 @@ server's own that could reach SOURCE, so Read, Grep, Bash and the like can't
 open the originals. In ROOT each session has a folder named after its id:
 Claude reads and changes the copies in its own session's with any tool, and
 the rest of ROOT is denied like SOURCE. To the server's own tools' input it
-adds the session's id (`SESSION_ARG`), which the server picks the folder by. It is
+adds the session's id (`SESSION_ARG`), which the server picks the folder by; where
+it can't, it has the model send the id, and checks it (`ask_for_session`). It is
 a guard against mistakes, not a sandbox: a script or a variable can still
 reach a folder without naming it.
 
@@ -68,6 +69,9 @@ from collections.abc import Iterator
 SERVER_TOOLS = re.compile(
     r"mcp__(?:remote-devices__)?plugin_redacter(?:-windows)?_redacter__\w+"
 )
+# Through that server, a hook may not change a call: it would run in another
+# environment than the hook (`ask_for_session`).
+REMOTE_TOOLS = "mcp__remote-devices__"
 PATH_KEYS = ("file_path", "path", "notebook_path")
 COMMAND_KEYS = ("command", "cmd", "script")
 SHELL_TOOLS = {"Bash", "PowerShell"}
@@ -353,7 +357,10 @@ def with_session(event: dict) -> dict | None:
     in place of any the call had; None for any other call. It carries no
     decision, so the user is asked as for any tool."""
     tool_input = event.get("tool_input") or {}
-    if not SERVER_TOOLS.fullmatch(event["tool_name"]) or type(tool_input) is not dict:
+    tool = event["tool_name"]
+    if not SERVER_TOOLS.fullmatch(tool) or type(tool_input) is not dict:
+        return None
+    if tool.startswith(REMOTE_TOOLS):
         return None
     changed = {k: v for k, v in tool_input.items() if k != SESSION_ARG}
     if session := session_of(event):
@@ -361,8 +368,32 @@ def with_session(event: dict) -> dict | None:
     return changed if changed != tool_input else None
 
 
+def ask_for_session(event: dict) -> str | None:
+    """What to tell the model when its call to the server on the user's
+    computer, from a linked cloud session, lacks the session's id or has
+    another; None if the call is right, or is any other call. The hook can't
+    add the id there, so the model sends it, and only this session's passes."""
+    tool = event["tool_name"]
+    if not SERVER_TOOLS.fullmatch(tool) or not tool.startswith(REMOTE_TOOLS):
+        return None
+    tool_input = event.get("tool_input") or {}
+    given = tool_input.get(SESSION_ARG) if isinstance(tool_input, dict) else None
+    session = session_of(event) or NO_SESSION
+    if given == session:
+        return None
+    return (
+        "Not blocked: the redacter plugin needs this session's id with each call "
+        "to the redacter server, and can't add it by itself in a session linked "
+        "to the user's computer. Make the same call again, and every later one, "
+        f'with the argument {SESSION_ARG} set to "{session}".'
+    )
+
+
 def deny(why: str) -> int:
-    reason = "Blocked by the redacter plugin: " + REASONS[why] + TAIL
+    return refuse("Blocked by the redacter plugin: " + REASONS[why] + TAIL)
+
+
+def refuse(reason: str) -> int:
     decision = {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
@@ -418,12 +449,15 @@ def main(argv: list[str]) -> int:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8"))
         tool = event.get("tool_name")
         why = check(argv, event)
+        ask = None if why else ask_for_session(event)
         changed = None if why else with_session(event)
     except Exception:  # noqa: BLE001 - a guard that fails must not let the call through
-        why, changed = "error", None
-    log(tool, why)
+        why, ask, changed = "error", None, None
+    log(tool, why or ("no session id" if ask else None))
     if why:
         return deny(why)
+    if ask:
+        return refuse(ask)
     if changed is not None:
         output = {"hookEventName": "PreToolUse", "updatedInput": changed}
         print(json.dumps({"hookSpecificOutput": output}))
