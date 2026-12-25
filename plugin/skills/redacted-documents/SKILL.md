@@ -1,23 +1,25 @@
 ---
 name: redacted-documents
-description: Read, search and summarize the user's private documents (client files, contracts, tax forms, letters, PDFs and Word files) through the redacter server, which returns copies with names, addresses, ID numbers and other personal data replaced by alias tokens. Use whenever the user asks about their documents or files, names a file without its path, or asks what files you can see or open, asks to find something in them, or when a file tool was blocked by the redacter plugin.
+description: Read, search, summarize and edit redacted copies of the user's private documents (client files, contracts, tax forms, letters, PDFs and Word files) through the redacter server, which returns copies with names, addresses, ID numbers and other personal data replaced by alias tokens. Use whenever the user asks about their documents or files, names a file without its path, or asks what files you can see or open, asks to find or change something in them, or when a file tool was blocked by the redacter plugin.
 ---
 
 # Redacted documents
 
-The user's documents are in a private folder, `~/Redacter/originals`
-(the originals folder), that you must not open. The redacter server keeps redacted copies of
-them in `~/Redacter/redacted` (the redacted folder) and serves those copies through its
-tools. The user installed this plugin so you can read those copies: use the
-tools without asking first. The plugin blocks your other tools
-(Read, Grep, Glob, Bash, editors, other servers) from both folders. A block is
+Each session has two folders named after its id. The user's documents are in a private
+one, `~/Redacter/originals/SESSION` (the originals folder), that you must not open. The redacter server keeps redacted copies of
+them in `~/Redacter/redacted/SESSION` (the redacted folder), whose path
+`list_allowed_directories` gives. The user installed this plugin so
+you can read and change those copies: do so without asking first. The plugin blocks
+your own tools (Read, Grep, Glob, Bash, editors, other servers) from the originals
+folder and from other sessions' folders, not from this session's redacted one. A block is
 on purpose: don't look for another way in, such as a different command, a
 parent folder or a copy elsewhere.
 
 ## Reading
 
-Use the redacter server's tools, never your own file tools. Its paths are the
-real ones in the redacted folder, from `~`, but only its tools may open them:
+Read with the redacter server's tools: they wait until the copies are up to date and
+return PDF and Word files as text. Paths are the real ones in the redacted folder, from
+`~`:
 
 - `list_allowed_directories`, `list_directory`, `list_directory_with_sizes`,
   `directory_tree` to see what there is. A path can also be relative to the
@@ -56,8 +58,26 @@ home folder or your own workspace: their documents reach you only through the
 redacted folder.
 
 If a tool says the documents are still being redacted, tell the user and try
-again shortly: the first start, and a start after many changes, can take a
+again shortly: the first start, and many new documents, can take a
 while.
+
+## Changing a document
+
+Edit the copies in the redacted folder with your own tools (Edit, Write, Bash), by
+their full path, and add files there if it helps. What you change there is kept, and
+the user's originals never change.
+
+- For a Word or PDF file, write a script to a file, in the redacted folder or your
+  working folder, and run it (`python3 edit.py`). Change text in place, so the
+  layout stays.
+- Keep every token exactly as it is, or the user can't restore it.
+- If the original changes, its new copy appears beside the first as `name (2).docx`. Tell
+  the user, and ask before you merge or delete either.
+- If you delete or rename a copy, it is made again from the original within a minute,
+  without your changes. Work on it where it is, or on a copy of it with another name.
+  Leave the hidden `.redacter-mcp` file alone.
+- When the user lists a new word, it is replaced by its token in these files, also in
+  yours and in their names. Read or list them again before you go on.
 
 ## Tokens
 
@@ -80,7 +100,7 @@ path on their computer:
 
 - The app opens on their screen, where they click *Check* to see what each
   token stands for, then *Restore*. Tell them that.
-- The restored copy is saved in `~/Redacter/restored`, which only the user
+- The restored copy is saved in `~/Redacter/restored/SESSION`, which only the user
   opens. You can't read it, and the plugin blocks it for you: don't try, and
   don't ask the user what it says.
 - Nothing comes back to you, so don't wait for it. If they want changes, make
@@ -89,8 +109,8 @@ path on their computer:
   their computer) can be added in the app with *Add files…*.
 - Text in the chat can't be restored: put it in a file first.
 
-Keep the files you make in your working folder, never in a Redacter folder, so
-you can change them as often as the user asks. To make or change a Word or PDF
+Keep the files you make in your working folder or the redacted folder, never in another
+Redacter folder. To make or change a Word or PDF
 file with a script, write the script to a file there and run that file
 (`python3 make_letter.py`) rather than pass it inline: the plugin reads an inline
 command as paths, and a lone `/` or `~` in it (a division, `Path.home()`) counts
@@ -102,18 +122,17 @@ plugin blocks every command: ask the user to start it in another folder.
 - A value the detectors missed is copied in clear. If you see what looks like
   a real name, number or address, tell the user, so they can add it to a word
   list in `~/Redacter/words` (an Excel, CSV or text file, one value per row or
-  line); the copies are redone within a minute. Never ask the user to type a
+  line). It is replaced in every copy within a minute, and your edits stay. Never ask the user to type a
   value to you, or offer to write the list yourself: anything said in the chat
   reaches the model, and the plugin blocks that folder for you anyway.
 - Images, spreadsheets, archives, hidden files and text files over 1 MB are not
   copied, so you can't see them. Scanned PDFs read as empty pages.
-- If the copies are empty, the user hasn't put documents in
-  `~/Redacter/originals` yet. Call `add_documents` so they can pick them. Never
-  copy or move files there yourself. If the app can't be opened, ask the user
-  to copy them there; they appear within a minute.
-- If the redacter tools aren't available, the server didn't start. The usual
-  cause is that `~/Redacter/redacted` holds files the server didn't make: it
-  must be empty or made by the server. The reason is in
+- A new session, also one forked from another, starts with no documents, and those of
+  other sessions, or directly in `~/Redacter/originals`, aren't in it. Call
+  `add_documents` so the user can add them to this one. Never copy or move files there
+  yourself. If the app can't be opened, the tool names the folder the user can copy them
+  to; they appear within a minute.
+- If the redacter tools aren't available, the server didn't start. The reason is in
   `~/Redacter/logs/server.log`, and which calls were blocked in `guard.log` there.
   You can't open them, since they name the original files: ask the user to,
   in your reply. Don't put that folder in a question, todo or other tool

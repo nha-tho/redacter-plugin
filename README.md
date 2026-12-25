@@ -33,9 +33,13 @@ finish and start a new session. Its progress is in `~/Redacter/logs/server.log`.
 
 ## Use
 
-Put your documents in `~/Redacter/originals`. Claude reads only the redacted
-copies, which the plugin keeps in `~/Redacter/redacted`: open them to see what
-Claude sees.
+Claude adds documents through the Redacter app: ask it about one, and the app opens for
+you to pick the file. Each Claude session has its own documents: the originals go in
+`~/Redacter/originals/SESSION-ID`, and Claude works only on the redacted copies in
+`~/Redacter/redacted/SESSION-ID`. It can read and edit them and add files there, and its
+changes are kept when you resume the session. Open them to see what Claude sees. A new or
+forked session starts empty, and files put directly in `~/Redacter/originals` are not used.
+To clean up after a session, delete its folders.
 
 The app isn't signed yet, so antivirus may hold it up the first time it runs.
 

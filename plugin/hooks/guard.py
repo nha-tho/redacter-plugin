@@ -1,34 +1,37 @@
-"""PreToolUse hook: keep Claude's own tools out of SOURCE, ROOT and the word lists.
+"""PreToolUse hook: keep Claude's own tools out of SOURCE and the word lists.
 
     guard.py SOURCE ROOT [FOLDER...]  < tool call (JSON)
 
-The redacter server is the only way the documents should reach the model: it
-serves redacted copies of SOURCE from ROOT. This hook denies any other tool
-call that could reach either folder, so Read, Grep, Bash and the like can't
-open the originals, and the copies are read through the server's tools. It is
+The documents should reach the model only as the redacted copies the redacter
+server makes of SOURCE, in ROOT. This hook denies any tool call but the
+server's own that could reach SOURCE, so Read, Grep, Bash and the like can't
+open the originals. In ROOT each session has a folder named after its id:
+Claude reads and changes the copies in its own session's with any tool, and
+the rest of ROOT is denied like SOURCE. To the server's own tools' input it
+adds the session's id (`SESSION_ARG`), which the server picks the folder by. It is
 a guard against mistakes, not a sandbox: a script or a variable can still
 reach a folder without naming it.
 
 A call is denied when (`blocked`):
 
-- the session's folder is inside SOURCE or ROOT, for every tool but the
+- the session's folder is inside SOURCE, for every tool but the
   server's own and a few that never touch files (`NO_FILE_TOOLS`): from there,
   any tool can reach the documents by a relative name;
-- any text in its input names a path inside either folder: the folder in full,
+- any text in its input names a path inside SOURCE: the folder in full,
   as ~/... or $HOME/..., through the link the user configured or the folder it
   points to, or relative to the session's folder. Each argument is read whole
   and split into words as a shell would, so this covers shell commands and
-  tools whose names and arguments aren't known here. A path in ROOT is let
-  through in prose (`is_prose`): the server returns paths in ROOT, so Claude
-  quotes them in todos, prompts and the files it writes, and the copies are
-  redacted anyway. Only SOURCE and the other folders count there;
-- a path it is given is a folder above SOURCE or ROOT (~, the home folder,
+  tools whose names and arguments aren't known here, and prose, where only
+  ROOT may be named;
+- it names or is in the session's folder of copies, and a relative path in it
+  leads from there to another of these folders (`climbs`);
+- a path it is given is a folder above SOURCE (~, the home folder,
   ~/Redacter...), since searching or listing it, or a `cd` into it, reaches
   below. For Claude Code's own tools only paths and commands count; for other
   tools every argument but prose;
 - it searches or runs commands in the session's folder (`SHELL_TOOLS`, a
   `command` argument, or Glob and Grep without a path) while that folder is
-  above SOURCE or ROOT.
+  above SOURCE.
 
 The last two count only the folders that exist here (`present`): in a cloud
 session linked to the user's computer this hook runs in the cloud, whose home
@@ -55,6 +58,7 @@ import re
 import shlex
 import sys
 import time
+from collections.abc import Iterator
 
 # The server's own tools, named after the plugin and its server "redacter":
 # the redacter plugin on macOS and Linux, redacter-windows on Windows
@@ -85,6 +89,8 @@ PROSE_KEYS = {
     "content", "new_string", "old_string", "new_source", "description",
     "prompt", "question", "query", "message", "text", "title", "body", "label",
 }  # fmt: skip
+# Commands that move to another folder, as in a shell or a script.
+MOVES = re.compile(r"\b(?i:cd|pushd|chdir|sl|Set-Location|Push-Location)\b|(?<!\S)-C\b")
 WORD_SPLIT = re.compile(r"""[\s'"`;&|()<>=]+""")
 GLOB_CHARS = re.compile(r"[*?\[{]")
 HOME_VARS = ("${HOME}", "$HOME", "$env:USERPROFILE", "%USERPROFILE%")
@@ -92,27 +98,37 @@ IGNORE_CASE = sys.platform in ("darwin", "win32")
 # A new guard log is started past this size, keeping the one before.
 LOG_BYTES = 5_000_000
 
+# The argument that tells the server the session, and what its id may be: the
+# same as in src/redacter/mcp_server/sessions.py. A session with no id gets
+# the folder NO_SESSION there.
+SESSION_ARG = "redacter_session"
+SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}")
+NO_SESSION = "shared"
+
 TAIL = (
-    " Don't read, search, list or change those folders with this or any other "
-    "tool. Read the documents through the redacter server's tools instead "
-    "(list_directory, directory_tree, search_files, read_text_file, "
-    "read_multiple_files, get_file_info), which return copies with the personal "
-    "data replaced by alias tokens."
+    " Don't read, search, list or change that folder with this or any other "
+    "tool. Use the redacted copies of the documents instead, with the personal "
+    "data replaced by alias tokens: the redacter server's tools list and read "
+    "them (list_directory, search_files, read_text_file), and your own tools may "
+    "read and change them in this session's folder, whose path "
+    "list_allowed_directories gives."
 )
 REASONS = {
-    "inside": "this call names a path in the user's private documents folder "
-    "or the folder of their redacted copies.",
+    "inside": "this call names a path in one of the user's private Redacter folders.",
+    "other": "this call reaches the redacted copies outside this session's "
+    "folder, which belong to other sessions. The user can add a document to "
+    "this session too, with add_documents.",
     "above": "this call reaches a folder that holds the user's private "
-    "documents or their redacted copies. A lone / or ~ in a command counts as "
+    "documents. A lone / or ~ in a command counts as "
     "such a folder, so a script that only makes or changes your own files "
     "(a division, Path.home()) is blocked inline: write it to a file in your "
     "working folder and run that file.",
-    "session_above": "this session's folder holds the user's private documents "
-    "or their redacted copies, so commands and searches from it can reach them. "
+    "session_above": "this session's folder holds the user's private "
+    "documents, so commands and searches from it can reach them. "
     "Your own files can still be read and written by their full path. Ask the "
     "user to start the session in another folder to run commands.",
-    "session": "this session's folder is inside the user's private documents "
-    "folder or the folder of their redacted copies, so any tool can reach them. "
+    "session": "this session's folder is inside one of the user's private "
+    "Redacter folders, so any tool can reach what it holds. "
     "Ask the user to start the session in another folder.",
     "error": "this call couldn't be checked, so it might reach the user's "
     "private documents.",
@@ -220,46 +236,129 @@ def is_prose(tool: str, key: str | None) -> bool:
     return key in PROSE_KEYS or tool in NO_FILE_TOOLS
 
 
+def climbs(
+    tool: str, texts: list[str], cwd: str, folders: list[str], own: list[str]
+) -> Iterator[str]:
+    """Where the relative paths in a command lead once it has moved into the
+    session's folder (`cd ~/Redacter/redacted/ID && cat ../../originals/x`):
+    from that folder and each one in it that the command names, and to the
+    private folders from any depth, as it may have made or entered others."""
+    every = {word for text in texts for word in words(text)}
+    climbing = [w for w in every if ".." in re.split(r"[/\\]", w)]
+    if not climbing:
+        return
+    home_dirs = [os.path.realpath(top) for top in own]
+
+    def in_own(path: str) -> bool:
+        return any(inside(path, top) for top in home_dirs)
+
+    moves = tool not in KNOWN_TOOLS or any(MOVES.search(text) for text in texts)
+    bases = {cwd} if in_own(cwd) else set()
+    if moves:
+        named = {as_path(word, cwd) for word in every}
+        bases |= {p for p in named if in_own(p) and not os.path.isfile(p)}
+    if not bases:
+        return
+    for word in every:  # and the folders in those: cd ID && cd letters
+        for base in list(bases) if len(bases) < 20 else ():
+            path = as_path(word, base)
+            if in_own(path) and os.path.isdir(path):
+                bases.add(path)
+    for word in climbing:
+        for base in bases:
+            yield as_path(word, base)
+        parts = os.path.normpath(word).split(os.sep)
+        while parts and parts[0] == os.pardir:
+            for top in home_dirs:
+                path = as_path(os.path.join(*parts), top)
+                if any(inside(path, private) for private in folders):
+                    yield path
+            parts = parts[1:]
+
+
 def blocked(
     tool: str,
     tool_input: dict,
     cwd: str,
     folders: list[str],
-    quotable: list[str] = (),
+    root: list[str] = (),
+    own: list[str] = (),
 ) -> str | None:
-    """Why the call is denied (a key of REASONS), or None to allow it.
-    `quotable` are the folders (ROOT) that prose may name."""
-    if tool not in NO_FILE_TOOLS and any(inside(cwd, top) for top in folders):
+    """Why the call is denied (a key of REASONS), or None to allow it. In
+    `root`, only `own`, the session's folder, is open."""
+
+    def reached(path: str) -> str | None:
+        if any(inside(path, top) for top in folders):
+            return "inside"
+        if any(inside(path, top) for top in root):
+            return None if any(inside(path, top) for top in own) else "other"
+        return None
+
+    if tool not in NO_FILE_TOOLS and reached(cwd):
         return "session"
     forms = set().union(*(spellings(top, cwd) for top in folders))
-    unquotable = [top for top in folders if top not in quotable]
-    prose_forms = set().union(*(spellings(top, cwd) for top in unquotable))
+    root_forms = set().union(*(spellings(top, cwd) for top in root))
+    # The session's folder by any of its names, whole: not one that only
+    # starts like it.
+    own_forms = sorted(set().union(*(spellings(top, cwd) for top in own)), key=len)
+    own_rx = re.compile(
+        "(?:" + "|".join(map(re.escape, reversed(own_forms))) + r")(?![\w-])"
+    )
     known = tool in KNOWN_TOOLS
     # Only a folder that exists here can be reached from above.
-    present = [top for top in folders if os.path.exists(top)]
+    present = [top for top in [*folders, *root] if os.path.exists(top)]
     for key, text in strings(tool_input):
         folded = text.lower() if IGNORE_CASE else text
-        prose = is_prose(tool, key)
-        if any(form in folded for form in (prose_forms if prose else forms)):
+        if any(form in folded for form in forms):
             return "inside"
-        if prose:
+        if is_prose(tool, key):
             continue
+        rest = own_rx.sub("", folded) if own_forms else folded
+        if any(form in rest for form in root_forms):
+            return "other"
         # A path given above a folder reaches into it. For Claude Code's own
         # tools only paths and commands are read so; Glob's pattern is a path.
         check_above = not known or key in PATH_KEYS or key in COMMAND_KEYS
         check_above |= tool == "Glob" and key == "pattern"
         for word in words(text):
             path = as_path(word, cwd)
-            if any(inside(path, top) for top in folders):
-                return "inside"
+            if why := reached(path):
+                return why
             if check_above and any(above(path, top) for top in present):
                 return "above"
+    commands = [text for key, text in strings(tool_input) if not is_prose(tool, key)]
+    for path in climbs(tool, commands, cwd, folders, list(own)):
+        if why := reached(path):
+            return why
+        if any(above(path, top) for top in present):
+            return "above"
     if any(above(cwd, top) for top in present):
         shell = tool in SHELL_TOOLS or any(key in tool_input for key in COMMAND_KEYS)
         has_path = any(tool_input.get(key) for key in PATH_KEYS)
         if shell or (tool in RECURSIVE_TOOLS and not has_path):
             return "session_above"
     return None
+
+
+def session_of(event: dict) -> str | None:
+    """The session's id, or None if there is none that can name a folder."""
+    session = event.get("session_id")
+    if isinstance(session, str) and SESSION_ID.fullmatch(session):
+        return session
+    return None
+
+
+def with_session(event: dict) -> dict | None:
+    """The input of a call to the server's own tools with the session's id,
+    in place of any the call had; None for any other call. It carries no
+    decision, so the user is asked as for any tool."""
+    tool_input = event.get("tool_input") or {}
+    if not SERVER_TOOLS.fullmatch(event["tool_name"]) or type(tool_input) is not dict:
+        return None
+    changed = {k: v for k, v in tool_input.items() if k != SESSION_ARG}
+    if session := session_of(event):
+        changed[SESSION_ARG] = session
+    return changed if changed != tool_input else None
 
 
 def deny(why: str) -> int:
@@ -274,8 +373,9 @@ def deny(why: str) -> int:
 
 
 def check(argv: list[str], event: dict) -> str | None:
-    folders = [v for value in argv[1:] for v in variants(value)]
+    folders = [v for value in [*argv[1:2], *argv[3:]] for v in variants(value)]
     root = variants(argv[2]) if len(argv) > 2 else []
+    own = [os.path.join(top, session_of(event) or NO_SESSION) for top in root]
     tool = event.get("tool_name")
     tool_input = event.get("tool_input")
     # The hook runs in the session's folder, should an event leave it out.
@@ -288,7 +388,7 @@ def check(argv: list[str], event: dict) -> str | None:
         tool_input = {}
     elif not isinstance(tool_input, dict):
         tool_input = {"input": tool_input}
-    return blocked(tool, tool_input, os.path.realpath(cwd), folders, root)
+    return blocked(tool, tool_input, os.path.realpath(cwd), folders, root, own)
 
 
 def log(tool: object, why: str | None) -> None:
@@ -318,10 +418,16 @@ def main(argv: list[str]) -> int:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8"))
         tool = event.get("tool_name")
         why = check(argv, event)
+        changed = None if why else with_session(event)
     except Exception:  # noqa: BLE001 - a guard that fails must not let the call through
-        why = "error"
+        why, changed = "error", None
     log(tool, why)
-    return deny(why) if why else 0
+    if why:
+        return deny(why)
+    if changed is not None:
+        output = {"hookEventName": "PreToolUse", "updatedInput": changed}
+        print(json.dumps({"hookSpecificOutput": output}))
+    return 0
 
 
 if __name__ == "__main__":

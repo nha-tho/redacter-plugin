@@ -63,7 +63,7 @@ if (-not (Test-Path -LiteralPath $RedacterGuard)) {
 $start = New-Object System.Diagnostics.ProcessStartInfo
 $start.FileName = $RedacterServer
 $start.Arguments = Join-CommandLine @(
-    '--mcp-server', $RedacterSource, $RedacterRoot,
+    '--mcp-server', $RedacterSource, $RedacterRoot, '--sessions',
     "--terms-dir=$RedacterWords", "--restored-dir=$RedacterRestored"
 )
 $start.UseShellExecute = $false

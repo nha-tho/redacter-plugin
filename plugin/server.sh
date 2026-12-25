@@ -47,7 +47,7 @@ exec 2> >(
     printf '%s\n' "$line" >&2
   done
 )
-args=("$REDACTER_SOURCE" "$REDACTER_ROOT" --terms-dir "$REDACTER_WORDS" --restored-dir "$REDACTER_RESTORED")
+args=("$REDACTER_SOURCE" "$REDACTER_ROOT" --sessions --terms-dir "$REDACTER_WORDS" --restored-dir "$REDACTER_RESTORED")
 if [ -n "$REDACTER_FROM_SOURCE" ]; then
   exec bash "$here/../scripts/redacter-mcp.sh" "${args[@]}"
 fi
