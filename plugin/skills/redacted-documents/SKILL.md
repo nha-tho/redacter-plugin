@@ -96,20 +96,24 @@ file, so tokens can be compared and counted to tell people apart.
 ## Giving the user the real values back
 
 When you make something the user keeps, such as a letter, a summary or a
-table, write it as a Word (`.docx`) or PDF file with the tokens copied exactly,
-then offer to open the Redacter app for them to restore it. When they agree,
-call `restore_documents` with a few plain words of what it is and the file's
-path on their computer:
+table, write it as a Word (`.docx`) or PDF file with the tokens copied exactly.
+When they want it with the real values, call `restore_documents` with its path;
+with no paths it restores every PDF and Word file in this session's redacted
+folder:
 
-- The app opens on their screen, where they click *Check* to see what each
-  token stands for, then *Restore*. Tell them that.
+- It answers, for each document, whether it was restored and the path of the
+  copy. Give the user that path, and tell them what failed.
 - The restored copy is saved in `~/Redacter/restored/SESSION`, which only the user
   opens. You can't read it, and the plugin blocks it for you: don't try, and
   don't ask the user what it says.
-- Nothing comes back to you, so don't wait for it. If they want changes, make
-  them in your copy with tokens and restore again.
-- A file the tool says wasn't found (in Cowork your files may be elsewhere on
-  their computer) can be added in the app with *Add files…*.
+- If they want changes, make them in your copy with tokens and restore again:
+  the new copy gets a number, and the earlier one stays.
+- A file the tool says wasn't found may be only in your sandbox (in Cowork):
+  save it in the redacted folder and restore it from there.
+- Tokens inside links to websites stay tokens, so that a click can't send a
+  real value there. Tell the user if the tool says some were left.
+- A user who wants to see what each token stands for first, or keep some hidden,
+  can use the *Restore* tab of the Redacter desktop app, if they have it.
 - Text in the chat can't be restored: put it in a file first.
 
 Keep the files you make in your working folder or the redacted folder, never in another
