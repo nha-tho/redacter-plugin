@@ -129,7 +129,10 @@ plugin blocks every command: ask the user to start it in another folder.
 - A value the detectors missed is copied in clear. If you see what looks like
   a real name, number or address, tell the user, so they can add it to their
   words in the Redacter app, or to a word list in `~/Redacter/words` (an Excel, CSV
-  or text file, one value per row or line). It is replaced in every copy within a minute, and your edits stay. Never ask the user to type a
+  or text file, one value per row or line). It is replaced in every copy within a minute, and your edits stay,
+  unless they last shared with *No list* chosen in the Redacter window: then no list is
+  used until they share a document with a list chosen there (`add_documents` opens it).
+  If you still see the value after a minute, tell them so. Never ask the user to type a
   value to you, or offer to write the list yourself: anything said in the chat
   reaches the model, and the plugin blocks that folder for you anyway.
 - Images, spreadsheets, archives, hidden files and text files over 1 MB are not
