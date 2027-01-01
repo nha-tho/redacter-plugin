@@ -59,7 +59,7 @@ import re
 import shlex
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 # The server's own tools, named after the plugin and its server "redacter":
 # the redacter plugin on macOS and Linux, redacter-windows on Windows
@@ -300,11 +300,23 @@ def blocked(
 
     if tool not in NO_FILE_TOOLS and reached(cwd):
         return "session"
-    forms = set().union(*(spellings(top, cwd) for top in folders))
-    root_forms = set().union(*(spellings(top, cwd) for top in root))
+    remote = tool.startswith(REMOTE_TOOLS)
+
+    def fold(text: str) -> str:
+        """Text as it is compared with the folders' names. The user's computer
+        may be a Windows one, whatever this is: C:\\Users\\... names the same
+        folder there, in any case."""
+        if remote:
+            text = re.sub(r"[\\/]+", "/", text)
+        return text.lower() if remote or IGNORE_CASE else text
+
+    def names(tops: Iterable[str]) -> set[str]:
+        return {fold(form) for top in tops for form in spellings(top, cwd)}
+
+    forms, root_forms = names(folders), names(root)
     # The session's folder by any of its names, whole: not one that only
     # starts like it.
-    own_forms = sorted(set().union(*(spellings(top, cwd) for top in own)), key=len)
+    own_forms = sorted(names(own), key=len)
     own_rx = re.compile(
         "(?:" + "|".join(map(re.escape, reversed(own_forms))) + r")(?![\w-])"
     )
@@ -312,7 +324,7 @@ def blocked(
     # Only a folder that exists here can be reached from above.
     present = [top for top in [*folders, *root] if os.path.exists(top)]
     for key, text in strings(tool_input):
-        folded = text.lower() if IGNORE_CASE else text
+        folded = fold(text)
         if any(form in folded for form in forms):
             return "inside"
         if is_prose(tool, key):
