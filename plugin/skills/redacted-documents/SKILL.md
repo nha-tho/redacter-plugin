@@ -32,7 +32,7 @@ return PDF and Word files as text. Paths are the real ones in the redacted folde
   back as their text.
 - `get_file_info` for sizes and dates (of the copy, not the original).
 - `add_documents` to ask the user for a file that isn't there. It opens the
-  Redacter app on their screen, where they add files, can add words to hide and
+  Redacter app on their screen, where they add files, can add words to redact and
   scan, then click Share with Claude; each file is copied into the originals
   folder and redacted, and the tool returns the paths of the redacted copies,
   ready to read. Give it a few plain words saying what you need ("your 2025
